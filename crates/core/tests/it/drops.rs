@@ -57,6 +57,7 @@ fn burst_song(lead: usize, accent: bool) -> Sound {
 }
 
 /// The positives and the decoys. The id states the rule.
+#[expect(clippy::too_many_lines, reason = "one table: each case beside its expectation")]
 fn cases() -> Vec<Case> {
     vec![
         case(
@@ -361,6 +362,10 @@ fn a_slow_rise_is_one_drop_not_one_per_beat() -> Outcome {
 /// Local only: the songs are third-party audio and never enter the repository.
 #[test]
 #[ignore = "needs real songs: set BT_AUDIO_DROP_SONGS"]
+#[expect(
+    clippy::print_stderr,
+    reason = "the check exists to show what was found and how long it took"
+)]
 fn real_masters_have_their_marked_drop_and_no_earlier_one() -> Outcome {
     let Ok(songs) = std::env::var("BT_AUDIO_DROP_SONGS") else {
         return Ok(());
