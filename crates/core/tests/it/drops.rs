@@ -82,7 +82,10 @@ fn cases() -> Vec<Case> {
             // percentile lies above it), and the bass it returns with is ducked on every beat
             "p4_a_pumped_bass_returns_after_a_short_breakdown_under_a_steady_kick",
             64,
-            &[top(64), vec![(0, 64, Kick), (0, 20, PumpedBass(0.4)), (25, 64, PumpedBass(0.4))]],
+            &[
+                top(64),
+                vec![(0, 64, Kick), (0, 20, PumpedBass(0.4)), (25, 64, PumpedBass(0.4))],
+            ],
             &[25],
         ),
         case(
@@ -364,12 +367,18 @@ fn real_masters_have_their_marked_drop_and_no_earlier_one() -> Outcome {
     };
     let mut wrong = Vec::new();
     for entry in songs.split(',') {
-        let (path, mark) = entry.split_once('@').map_or((entry, None), |(p, m)| (p, m.parse::<f64>().ok()));
+        let (path, mark) = entry
+            .split_once('@')
+            .map_or((entry, None), |(p, m)| (p, m.parse::<f64>().ok()));
         let sound = Sound::load(path)?;
         let started = std::time::Instant::now();
-        let beat = sound.grid()?.beats.windows(2).map(|w| w[1] - w[0]).sum::<f64>() / (sound.grid()?.beats.len() - 1) as f64;
+        let beat =
+            sound.grid()?.beats.windows(2).map(|w| w[1] - w[0]).sum::<f64>() / (sound.grid()?.beats.len() - 1) as f64;
         let found: Vec<f64> = sound.drops()?.iter().map(|d| d.t).collect();
-        eprintln!("{path}: drops at {found:?}, beat {beat:.2} s, {:.1} s", started.elapsed().as_secs_f64());
+        eprintln!(
+            "{path}: drops at {found:?}, beat {beat:.2} s, {:.1} s",
+            started.elapsed().as_secs_f64()
+        );
         if let Some(mark) = mark
             && (!found.iter().any(|t| (t - mark).abs() <= beat) || found.iter().any(|t| *t < mark - beat))
         {

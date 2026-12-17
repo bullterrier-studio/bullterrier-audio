@@ -46,7 +46,7 @@ pub(crate) enum Layer {
     Riser(f64),
 }
 pub(crate) use Layer::{
-    Bass, BassFadeIn, HalfTimeKick, Hats, Kick, MinorPad, OffbeatHats, Pad, PumpedBass, Pulse, Riser,
+    Bass, BassFadeIn, HalfTimeKick, Hats, Kick, MinorPad, OffbeatHats, Pad, Pulse, PumpedBass, Riser,
 };
 
 pub(crate) fn bar_time(bar: usize) -> f64 {
