@@ -829,10 +829,11 @@ impl Sound {
     ///
     /// The level of a beat of [`Sound::grid`] is the mean of the Sub and Bass [`Sound::energy`] over it; beats, not
     /// bars, because the downbeat of a grid is a guess where nothing accents it, and a bar line off the music blends
-    /// the two sides of a drop. A beat `i` is a drop when each of the `drop_bars * meter` beats before it is at most
-    /// `1 - drop_share` of the way up the song's own span of levels (10th to 90th percentile) and each of the same
-    /// number from it is at least `drop_share` of the way up (so one step is one drop); a song whose span is under `drop_min_span` has none. The strength is the rise over
-    /// the span, from the loudest beat before to the quietest beat after, at most 1. See [`Structure`].
+    /// the two sides of a drop. A beat `i` is a drop when the median level of the `drop_bars * meter` beats from it
+    /// is at least `drop_min_span` decibels above the median of the same number before it, and the bar from it is above
+    /// the bar before it by at least `drop_share` of that rise (a step, not a ramp). Each drop is the steepest beat in
+    /// its neighbourhood, so one step is one drop. The strength is the rise of the medians on the energy scale (a share
+    /// of the decibels of the floor), at most 1. See [`Structure`].
     ///
     /// A false drop does more harm than a missing one, so it is strict: a bass that fades in, a noise riser, a kick
     /// entering over a sounding bass, a short silence that returns to the same level, a drop down and a loud section

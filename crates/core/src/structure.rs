@@ -57,8 +57,8 @@ impl Default for StructureParts {
             chroma_low: 100.0,
             chroma_high: 5000.0,
             drop_bars: 4,
-            drop_share: 0.8,
-            drop_min_span: 10.0,
+            drop_share: 0.83,
+            drop_min_span: 7.0,
         }
     }
 }
@@ -81,8 +81,8 @@ impl Default for StructureParts {
 /// | `chroma_low` | hertz | 20 to 20000, below `chroma_high` | 100 |
 /// | `chroma_high` | hertz | 20 to 20000, above `chroma_low` | 5000 |
 /// | `drop_bars` | count | 1 and up | 4 |
-/// | `drop_share` | fraction | above 0.5, up to 1 | 0.8 |
-/// | `drop_min_span` | decibels | 0 to 120 | 10 |
+/// | `drop_share` | fraction | above 0.5, up to 1 | 0.83 |
+/// | `drop_min_span` | decibels | 0 to 120 | 7 |
 ///
 /// `tempo_min` and `tempo_max` bound the tempo [`Sound::grid`](crate::Sound::grid) reports: a tempo found outside
 /// them is halved or doubled (and 3:2 related) into them. The default range is the usual one of dance music: a stated
@@ -124,14 +124,18 @@ impl Default for StructureParts {
 /// `chroma_low` lengthens the key's analysis window (it is derived from it, see [`Sound::key`](crate::Sound::key)).
 ///
 /// The last three steer [`Sound::drops`](crate::Sound::drops), on the per-beat level of Sub and Bass (beats, not
-/// bars, so a grid whose downbeat is a guess does not matter). `drop_bars`: how many bars (of `meter` beats) before
-/// the drop must be quiet and after it loud. Evidence: a gap of 3 silent bars in a bass line must not
-/// read as a stretch without bass, which `drop_bars` of 4 settles and 2 does not. `drop_share`: the song's levels span
-/// from its 10th to its 90th percentile; the bars before lie in the lowest `1 - drop_share` of that span, the bars after
-/// in the highest (above half, so no bar is both). Evidence: a bass fading in over 2 bars is a drop at 0.6 of the span and none at 0.7 or
-/// above, one fading in over 8 bars is none at any share, and bass and kick entering pass at 0.99. `drop_min_span`: a song whose span is not above this has no drop (so with 0, a span of exactly 0 has none), however sharp the step.
-/// Evidence: a bass line doubled in amplitude rises 6 dB (a drop at share 0.51 without a least span, none with 10), a
-/// kick on a sounding bass line by 0.6 dB, and bass entering rises by over 60 dB; 10 dB is the rise heard as twice as loud.
+/// bars, so a grid whose downbeat is a guess does not matter). A drop is judged by its own neighbourhood, not by the
+/// song: `drop_bars`: how many bars (of `meter` beats) before and after a beat whose medians are compared. Evidence: a
+/// gap of 3 silent bars in a bass line must not read as a stretch without bass, which `drop_bars` of 4 settles and 2
+/// does not. `drop_min_span`: the least rise, in decibels, of the median level after over the median before; a rise
+/// under it is no drop however sharp. Evidence: a bass line doubled in amplitude rises 6 dB (no drop), a kick on a
+/// sounding bass line 0.6 dB, hats leak 1.6 dB into the bands, and the drops of real loud masters rise 8 to 33 dB
+/// (a bass line returning under a kick that never left, 8 dB; sub and kick entering, 20 dB). `drop_share`: the bar
+/// after the beat must rise over the bar before it by this share of the whole rise, so a rise made in one bar is a
+/// drop and one spread over many is none; it is also the share of the beats each side that must lie beyond the levels
+/// compared, so a master that pumps on every beat still has a drop (above half, so a beat is not both). Evidence: a
+/// bass fading in over 2 bars makes 0.81 of its rise in its first bar and one fading in over 8 bars 0.74 (a drop at
+/// 0.8 and below for the first, none at 0.83), a drop of a pumped master 0.86, and bass and kick entering pass at 0.99.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Structure {
     parts: StructureParts,
@@ -285,14 +289,13 @@ impl Structure {
         self.parts.drop_bars
     }
 
-    /// The share of the song's level span that the bars after a drop must reach and the bars before it stay under
-    /// the complement of.
+    /// The share of the whole rise that the bar after a drop must make over the bar before it.
     #[must_use]
     pub fn drop_share(&self) -> f64 {
         self.parts.drop_share
     }
 
-    /// Decibels of span in the song's Sub and Bass levels below which it has no drops.
+    /// The least rise, in decibels, of the median Sub and Bass level after a drop over the median before it.
     #[must_use]
     pub fn drop_min_span(&self) -> f64 {
         self.parts.drop_min_span

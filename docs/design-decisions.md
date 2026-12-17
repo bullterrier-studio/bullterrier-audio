@@ -97,10 +97,19 @@ contributors are in [CLAUDE.md](../CLAUDE.md). The ecosystem-wide decisions (the
   narrower than the shared window's bin). The prototype normalised chroma per frame and discarded the correlation; now the
   correlation is the confidence and the margin over the runner-up shows the relative-key ambiguity.
 - **`drops()` ships because it passed its gate** (2026-11-12): all positives and every decoy (riser, fade-in, half-time kick,
-  silent gap, drop down, loud hats). The rule is the song's own beat levels, in windows of `drop_bars` bars of beats, so it does
-  not depend on the downbeat (arbitrary in four-on-the-floor music, where drops occur) (lowest and highest fifth of the 10th–90th span)
-  with one absolute figure, a minimum span of 10 dB below which a song has no drops, because hats leak 1.6 dB into the bass
-  bands. *Cost:* only bass steps; real music is unverified.
+  silent gap, drop down, loud hats). The rule reads the per-beat levels of Sub and of Bass, in windows of `drop_bars` bars
+  of beats, so it does not depend on the downbeat (arbitrary in four-on-the-floor music, where drops occur). *Cost:* only
+  bass steps.
+- **`drops()` judges a step by its own neighbourhood** (BTAUD-0002, 2026-12-17). The first rule compared every beat with the
+  song's 10th and 90th percentiles and gave up under a 10 dB span; it found no drop in two real loud masters. Measured: a
+  master whose breakdown is under a tenth of its beats has a 10th percentile above the breakdown (span 2.9 dB), and a master
+  that pumps or whose kick plays through the breakdown dips under any every-beat threshold. Now a beat is a drop when
+  `drop_share` of the beats before it lie under and `drop_share` of those after it over a level at least `drop_min_span`
+  higher, in Sub or in Bass (the bass line can return under a kick that never left), and the bar either side makes
+  `drop_share` of the rise (a step, not a ramp). Evidence for the defaults: a doubled faint bass is a 6 dB decoy and the
+  real drops rise 7.7 to 33 dB, so 7 dB; a 2-bar fade-in makes 0.81 of its rise in its first bar and a pumped real drop
+  0.86, so 0.83 (a thin margin, with both neighbours measured). Strength is the rise on the energy scale. *Cost:* the
+  decoy and the real drop are two decibels and 0.05 apart; a master that fits neither side needs the parameters.
 - **Grid confidence travels in the bundle through control's format 2** (2026-11-12). Control's policy makes a new optional field a
   new version, so control added `confidence` to `Grid` as version 2 and audio writes version 2 only when a confidence is set. The
   key has no slot in the format and travels as one labelled event.

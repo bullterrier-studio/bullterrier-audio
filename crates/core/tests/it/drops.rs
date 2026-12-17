@@ -15,8 +15,8 @@ use bullterrier_audio::{Error, Sound, Structure, StructureParts};
 
 use crate::common::Outcome;
 use crate::common::arrangement::{
-    BAR, BEAT, Bass, BassFadeIn, HalfTimeKick, Hats, Kick, OffbeatHats, Pad, Part, Pulse, RATE, Riser, arrangement,
-    full, top,
+    BAR, BEAT, Bass, BassFadeIn, HalfTimeKick, Hats, Kick, OffbeatHats, Pad, Part, Pulse, PumpedBass, RATE, Riser,
+    arrangement, full, top,
 };
 use crate::common::{clicks, sine};
 
@@ -76,6 +76,20 @@ fn cases() -> Vec<Case> {
             28,
             &[top(28), full(8, 16), full(20, 28)],
             &[8, 20],
+        ),
+        case(
+            // the kick plays through the breakdown (5 of 64 bars, under a tenth of the song, so the song's 10th
+            // percentile lies above it), and the bass it returns with is ducked on every beat
+            "p4_a_pumped_bass_returns_after_a_short_breakdown_under_a_steady_kick",
+            64,
+            &[top(64), vec![(0, 64, Kick), (0, 20, PumpedBass(0.4)), (25, 64, PumpedBass(0.4))]],
+            &[25],
+        ),
+        case(
+            "p5_a_pumped_bass_and_kick_enter_after_8_bars_without",
+            24,
+            &[top(24), vec![(8, 24, Kick), (8, 24, PumpedBass(0.4))]],
+            &[8],
         ),
         case(
             "n1_a_noise_riser_without_bass_is_no_drop",
@@ -223,8 +237,9 @@ fn each_drop_parameter_changes_what_is_found() -> Outcome {
         ("p1", structure(16, 0.8, 10.0), 0), // 8 quiet bars are fewer than 16
         ("n2b", structure(4, 0.6, 10.0), 1), // a 2-bar fade-in reaches 0.6 of the span at once
         ("n6b", structure(2, 0.8, 10.0), 1), // a 3-bar silence is a stretch without bass for 2 bars
-        ("n9", structure(4, 0.51, 10.0), 0), // the same step, 6 dB, is under the least span
-        ("n9", structure(4, 0.51, 0.0), 1),  // a doubled faint bass is a step of its own with no least span
+        ("n9", structure(4, 0.51, 7.0), 0),  // the same step, 6 dB, is under the least span
+        ("n9", structure(4, 0.51, 5.0), 1),  // a doubled faint bass is a step of its own above a least span of 5 dB
+        ("n2b", structure(4, 0.8, 7.0), 1),  // a 2-bar fade-in makes 0.81 of its rise in its first bar
     ];
     for (prefix, structure, expected) in rows {
         let case = by(prefix);
@@ -253,18 +268,19 @@ fn a_flat_low_end_has_no_drops_even_without_a_least_span() -> Outcome {
 }
 
 #[test]
-fn a_rise_beyond_the_span_is_as_strong_as_it_gets() -> Outcome {
-    // 40 bars, 31 of them without bass, 8 with a faint one (the 90th percentile) and one bar of bass and kick, far
-    // above it, after a bar without: that step is wider than the span between the percentiles, so it saturates
+fn a_bigger_rise_is_a_stronger_drop() -> Outcome {
+    // 40 bars, 31 of them without bass, 8 with a faint one and one bar of bass and kick, far above it after a bar
+    // without: the strength is the rise of the levels as a share of the scale, so the bigger step is stronger
     let mut parts = top(40);
     parts.push((12, 20, Bass(0.02)));
     parts.extend(full(30, 31));
-    let sound = arrangement(40, &parts).with_structure(structure(1, 0.8, 10.0));
+    let sound = arrangement(40, &parts).with_structure(structure(1, 0.8, 7.0));
     let drops = sound.drops()?;
     let strengths: Vec<(f64, f64)> = drops.iter().map(|d| (d.t / BAR, d.strength)).collect();
     assert_eq!(drops.len(), 2, "{strengths:?}");
+    assert!((strengths[1].0 - 30.0).abs() < 0.1, "{strengths:?}");
     assert!(
-        (strengths[1].0 - 30.0).abs() < 0.1 && (strengths[1].1 - 1.0).abs() < 1e-12,
+        strengths[0].1 > 0.0 && strengths[0].1 < strengths[1].1 && strengths[1].1 <= 1.0,
         "{strengths:?}"
     );
     Ok(())
@@ -334,5 +350,32 @@ fn a_slow_rise_is_one_drop_not_one_per_beat() -> Outcome {
     )
     .with_structure(structure(4, 0.51, 10.0));
     assert_eq!(ramp.drops()?.len(), 1);
+    Ok(())
+}
+
+/// Real masters, given as `BT_AUDIO_DROP_SONGS=path[@seconds],...` (a drop marked by hand, if any): prints the drops
+/// found and the run time, and fails when a marked drop is not found within a beat or a drop is found before it.
+/// Local only: the songs are third-party audio and never enter the repository.
+#[test]
+#[ignore = "needs real songs: set BT_AUDIO_DROP_SONGS"]
+fn real_masters_have_their_marked_drop_and_no_earlier_one() -> Outcome {
+    let Ok(songs) = std::env::var("BT_AUDIO_DROP_SONGS") else {
+        return Ok(());
+    };
+    let mut wrong = Vec::new();
+    for entry in songs.split(',') {
+        let (path, mark) = entry.split_once('@').map_or((entry, None), |(p, m)| (p, m.parse::<f64>().ok()));
+        let sound = Sound::load(path)?;
+        let started = std::time::Instant::now();
+        let beat = sound.grid()?.beats.windows(2).map(|w| w[1] - w[0]).sum::<f64>() / (sound.grid()?.beats.len() - 1) as f64;
+        let found: Vec<f64> = sound.drops()?.iter().map(|d| d.t).collect();
+        eprintln!("{path}: drops at {found:?}, beat {beat:.2} s, {:.1} s", started.elapsed().as_secs_f64());
+        if let Some(mark) = mark
+            && (!found.iter().any(|t| (t - mark).abs() <= beat) || found.iter().any(|t| *t < mark - beat))
+        {
+            wrong.push(format!("{path}: marked {mark}, found {found:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
     Ok(())
 }

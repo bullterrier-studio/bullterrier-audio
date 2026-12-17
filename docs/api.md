@@ -73,7 +73,7 @@ label spread, chroma range, the drop rule: each with unit, range, default and ev
 `song.with_structure(tempo_max=200)`. `grid()` finds one steady tempo, one meter (3 or 4) and the downbeat from the low end; its
 `confidence` is near 0 when no beat is accented (four-on-the-floor). A sound with no beat, or shorter than 3 s, cannot be
 bundled (`InvalidError`). `drops()` was validated on synthesised arrangements and decoys (risers, fades, half-time kicks, silent
-gaps); it is conservative: a missing drop is preferred to a false one. The key travels in a bundle as one labelled event
+gaps) and on loud masters with pumping and a kick that never leaves; it is conservative: a missing drop is preferred to a false one. The key travels in a bundle as one labelled event
 (`key`, e.g. "F minor"), because bundle format 2 has no key slot.
 
 `print(song.summary())` gives the measures as text; `bt-audio info song.wav` prints the rate, channels and duration, and

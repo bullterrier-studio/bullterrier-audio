@@ -33,6 +33,9 @@ pub(crate) enum Layer {
     MinorPad(f64),
     /// A bass note (55 Hz) with a sub (41 Hz), sustained.
     Bass(f64),
+    /// The bass note ducked on every beat, as a sidechained master pumps: the gain falls to 0.3 at each beat and
+    /// recovers over the next 0.3 s.
+    PumpedBass(f64),
     /// The bass note, its gain rising linearly from 0 to the amplitude over the bars.
     BassFadeIn(f64),
     /// A kick (60 Hz burst) on every beat, the bar's first stronger.
@@ -42,7 +45,9 @@ pub(crate) enum Layer {
     /// Noise high-passed once, its gain rising linearly from 0 to the amplitude over the bars.
     Riser(f64),
 }
-pub(crate) use Layer::{Bass, BassFadeIn, HalfTimeKick, Hats, Kick, MinorPad, OffbeatHats, Pad, Pulse, Riser};
+pub(crate) use Layer::{
+    Bass, BassFadeIn, HalfTimeKick, Hats, Kick, MinorPad, OffbeatHats, Pad, PumpedBass, Pulse, Riser,
+};
 
 pub(crate) fn bar_time(bar: usize) -> f64 {
     bar as f64 * BAR
@@ -126,6 +131,10 @@ pub(crate) fn arrangement(bars: usize, layers: &[(usize, usize, Layer)]) -> Soun
                 a * ((TAU * 440.0 * t).sin() + (TAU * 523.25 * t).sin() + (TAU * 659.3 * t).sin())
             }),
             Bass(a) => sustained(len, from, to, |t, _| a * note(t)),
+            PumpedBass(a) => sustained(len, from, to, |t, _| {
+                let duck = (1.0 - (t % BEAT) / 0.3).max(0.0);
+                a * (1.0 - 0.7 * duck) * note(t)
+            }),
             BassFadeIn(a) => sustained(len, from, to, |t, u| a * u * note(t)),
             Riser(a) => {
                 // a fixed linear congruential generator, so the sound is the same on every run
