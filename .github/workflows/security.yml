@@ -1,5 +1,6 @@
-# Known vulnerabilities in the locked dependencies (pip-audit for Python, cargo-deny for Rust), code scanning (CodeQL,
-# Python and Rust), and the dependencies a pull request adds (dependency review). Part of every CI run (ci.yml calls it,
+# Known vulnerabilities in the locked dependencies (pip-audit for Python, cargo-deny for Rust), secrets in the full git
+# history (gitleaks), code scanning (CodeQL, Python and Rust), and the dependencies a pull request adds (dependency
+# review). Part of every CI run (ci.yml calls it,
 # so a known vulnerability stops the build and the release), and on its own weekly, because advisories appear without
 # any change here, and by hand.
 # No `concurrency`: called from ci.yml, a group shared with a scheduled run could cancel CI's pending security job.
@@ -45,6 +46,20 @@ jobs:
         run: uv run --no-sync poe audit
         env:
           UV_NO_SYNC: "1"
+
+  secrets:
+    name: Secrets in the full history (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every commit, not only the tip: a key committed and removed later is still in the history
+          persist-credentials: false
+      # installs the gitleaks version mise.toml pins
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: Secrets in every commit (gitleaks; findings print redacted)
+        run: gitleaks git --redact --verbose --no-banner
 
   codeql:
     name: CodeQL

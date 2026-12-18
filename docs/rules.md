@@ -46,6 +46,10 @@ for a false positive use `#[expect(lint, reason = "..")]`. Tools the gate runs t
   green and publishes only what `platforms` built. `ci-ok` is the only required check: a new job goes into its `needs`. A failure
   on one system is noted and fixed later, not chased while it blocks nothing. Actions are pinned by
   commit SHA, jobs hold minimal permissions; `uv run poe lint-workflows` (in `poe check`) enforces it.
+- No comment marks a known shortcut (a `#`, `//`, `/*` or `--` comment that begins with the word `shortcut` or `ponytail` and a colon): a
+  gap is closed, a deliberate limit is stated once as a plain fact where a reader looks for it (the module's or function's docstring,
+  or `docs/`), and a gap too big to close now is written in `docs/` as an open item with its limit and when to upgrade.
+  `uv run poe no-shortcuts` (in `poe check`) fails on one.
 - The gates are the review: reviewers check behaviour and these rules only. A defect a review finds twice becomes a gate.
 
 ### Fixing defects: structurally, not defensively
@@ -74,7 +78,8 @@ A fix removes the cause, not the symptom.
 
 ### Lint, types and gates
 
-`uv run poe check` runs every gate, cheapest first, stopping at the first failure: `ruff format --check` and `rust-fmt`;
+`uv run poe check` runs every gate, cheapest first, stopping at the first failure: `poe secrets` (gitleaks over the staged
+changes, also the commit hook; CI scans the full history; `mise.toml` pins it); `ruff format --check` and `rust-fmt`;
 `ruff check` (plus `PLW1514` explicit encodings, `BLE` no blind `except`, `PTH` pathlib, `PYI` stubs) and `rust-lint` (clippy
 pedantic, over the whole workspace; `unwrap`/`expect`/`panic`/print banned; dead code, missing docs, unreachable `pub`);
 `poe lint-workflows` (actionlint, zizmor); `poe dead-code` (vulture on `src`); `poe api-doc` (the API reference, if the project opted in); `rust-doc`; `deptry`; `rust-tools` (cargo-shear and
@@ -99,7 +104,7 @@ check` is every gate except the *tests of the tooling*: the gate proofs (marked 
 input and expects the gate to fail, a cold build each) and the shared tools' own tests (marked `tooling`: the same files in every
 project, tested in the template). Those test the gates, not the change, rarely fail for a real regression, and were most of a warm
 `check`, so the local gate leaves them out: `poe gate-tests` runs them, and so do `poe full` and CI (`test.yml`, under `ci-ok`, on every
-pull request and push to `main`). When everything that differs from `main` (commits, uncommitted and untracked files) is
+pull request and push to `main`). When everything that differs from `main` and `origin/main` (commits, uncommitted and untracked files) is
 documentation (top-level and `docs/*.md` pages, `docs/images` pictures), `check` runs only `api-doc` and records no pass; `poe
 check-all` is the gate without that skip, and what the push hook runs. `poe full` is `check` with the build and `poe gate-tests`;
 CI runs it on `main` and `poe release` before a tag. A change to a gate, a tool or what a proof copies: run `poe gate-tests` before the
@@ -134,6 +139,8 @@ golden file, sleep, mock of our own code) is worse than none: delete it. Reviewe
   `poe gate-tests` runs them. A test of the project's own code is never `tooling`.
 - **Slow tests in one file:** `--dist=loadfile` runs a test file on one worker, so a module-scoped fixture that spawns tools (ruff,
   mypy, poe, git) is built once. Do not use `xdist_group`: it does nothing with pytest 9.2 and xdist 3.8.
+- **A proof that runs cargo takes `build_folder`** (`CARGO_TARGET_DIR`): its module then waits while another builds, so one
+  cold build runs at a time and the run stays under the memory cap.
 
 **Rust tests: one binary, black-box by default.** A test goes in `crates/core/tests/it/` (one integration binary: `main.rs` with
 the boundary rule in its `//!`, a `mod` per area, helpers in `common/`) and uses `bullterrier_audio::..` public paths only. It stays inline
@@ -142,7 +149,8 @@ the boundary rule in its `//!`, a `mod` per area, helpers in `common/`) and uses
 (`tests/it/architecture.rs`) read `src/` through `CARGO_MANIFEST_DIR`, with a known-bad and a known-good row. A file
 `crates/*/tests/<name>.rs` is another executable: only when it needs a process of its own (a `#[global_allocator]`, process-wide
 state), listed with the reason in `[tool.rust-tests.own-binaries]` of `pyproject.toml`, its first line `//! Own binary: <why>`;
-the `rust-test-layout` gate fails any other. A binding crate has `[lib] test = false` and `doctest = false` (the Python suite
+the `rust-test-layout` gate fails any other. Tests that register into a global registry use names that can't collide
+in one process (one binary runs them all). A binding crate has `[lib] test = false` and `doctest = false` (the Python suite
 tests it); the core has `doctest = false` (each doctest is an executable; set it to `true` only for an item whose docs need a
 runnable bullterrier-audio). Why: `docs/template-decisions.md`.
 

@@ -20,8 +20,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 # the only commands that are not dev dependencies: tools every machine that can clone the repository already has, the
-# interpreter of the environment poe runs in, and cargo, which rustup installs at the version rust-toolchain.toml pins
-SYSTEM_COMMANDS = {"git", "uv", "python", "cargo"}
+# interpreter of the environment poe runs in, and mise, which runs gitleaks at the version mise.toml pins
+# and cargo, which rustup installs at the version rust-toolchain.toml pins
+
+SYSTEM_COMMANDS = {"git", "uv", "python", "mise", "cargo"}
+# hooks that scan the staged changes at commit: they take no file names, and they are not the whole-repository checks
+STAGED_SCANS = {"secrets"}
 # tool settings must live in pyproject.toml, never in the hook wiring
 TOOL_OPTIONS = ("--select", "--ignore", "--extend-select", "--line-length", "--config", "--strict", "--python-version")
 FIXING_OPTIONS = ("--fix", "--unsafe-fixes", "--write")
@@ -241,13 +245,25 @@ def test_local_hooks_run_the_projects_pinned_tools_through_uv(precommit, pyproje
 
 
 def test_whole_repository_hooks_run_on_push_whatever_the_push_touched(precommit):
-    whole = {hook_id: hook for hook_id, hook in all_hooks(precommit).items() if hook.get("pass_filenames") is False}
+    whole = {
+        hook_id: hook
+        for hook_id, hook in all_hooks(precommit).items()
+        if hook.get("pass_filenames") is False and hook_id not in STAGED_SCANS
+    }
     assert whole, "the whole-repository checks (tests, types) must run somewhere"
     for hook_id, hook in whole.items():
         # on push (and in `poe check`), never on every commit, so commits stay fast; always_run, or a push that
         # touches no Python file would skip it
         assert hook["stages"] == ["pre-push"], hook_id
         assert hook["always_run"] is True, hook_id
+
+
+def test_secrets_are_scanned_in_the_staged_changes_by_the_commit_hook_and_by_check(precommit, pyproject, poe_runs):
+    """One command (`poe secrets`) serves both, so the hook and `poe check` cannot drift apart."""
+    assert hooks_by_id(precommit, "local")["secrets"]["entry"] == "uv run --no-sync poe secrets"
+    assert poe_runs["secrets"] == ["mise exec -- gitleaks git --pre-commit --staged --redact --verbose --no-banner"]
+    assert poe_runs["gates"][0] == poe_runs["secrets"][0]
+    assert 'gitleaks = "' in (ROOT / "mise.toml").read_text(encoding="utf-8")
 
 
 def test_every_local_hook_failure_says_how_to_fix_or_reproduce_it(precommit):

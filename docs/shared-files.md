@@ -40,7 +40,7 @@ Changed in the template, never here.
 | File | What it is |
 |---|---|
 | `docs/rules.md`, `docs/template-decisions.md`, `docs/shared-files.md`, `CONTRIBUTING.md`, `docs/releasing.md` | the shared rules and their reasons |
-| `tools/run_capped.py`, `tools/check_commit_message.py`, `tools/check_one_config_home.py`, `tools/check_api_doc.py`, `tools/pre_push.py`, `tools/rust_tools.py`, `tools/check_rust_test_layout.py`, `tools/check_dists.py`, `tools/release.py`, `tools/check_release.py` and their tests (marked `tooling`) | the shared tools |
+| `tools/run_capped.py`, `tools/check_commit_message.py`, `tools/check_one_config_home.py`, `tools/check_api_doc.py`, `tools/check_no_shortcuts.py`, `tools/pre_push.py`, `tools/rust_tools.py`, `tools/check_rust_test_layout.py`, `tools/check_dists.py`, `tools/release.py`, `tools/check_release.py` and their tests (marked `tooling`) | the shared tools |
 | `tests/tools/` gate proofs (marked `gate`), `tests/conftest.py`, `tests/tools/conftest.py` | every shared gate has a known-bad input; the isolation of the tests |
 | `pyproject.toml` tasks other than the extension points; tables `[tool.ruff]`, `[tool.mypy]`, `[tool.pytest.ini_options]`, `[tool.run-capped]`, `[tool.commit-message]` | the gate |
 | `Cargo.toml` `[workspace.lints]`, `[workspace.metadata.tools]`, `[workspace.package]`; `rustfmt.toml`, `rust-toolchain.toml` | the Rust lint set, the tool pins, the toolchain |

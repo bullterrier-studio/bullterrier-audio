@@ -1,0 +1,4 @@
+# Pinned tools that are not Python or Rust packages: `mise install` (`poe setup` runs it) gives every machine and CI the
+# same version. The version is written here once; CI's secrets scan reads it from here too.
+[tools]
+gitleaks = "8.30.1" # secret scanning: `poe secrets` (staged changes, commit hook) and CI (full history)

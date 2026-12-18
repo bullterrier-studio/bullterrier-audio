@@ -2,6 +2,7 @@
 push main and the tag together.
 
     uv run poe release VERSION [--dry-run] [--yes]
+    uv run poe changelog
 
 VERSION is chosen by the person releasing, never computed: MAJOR.MINOR.PATCH, optionally with aN, bN or rcN, as
 release.yml accepts it (0.2.0rc1 is published to TestPyPI, 0.2.0 to PyPI).
@@ -25,7 +26,9 @@ The section: one already in CHANGELOG.md for VERSION, written by hand, is kept a
 date. A pre-release of a version whose section is drafted by hand (`## [0.2.0] - Unreleased`) takes the draft's text,
 and the draft stays for the release. Otherwise git-cliff writes it from the Conventional Commits since the last
 release (configured in `[tool.git-cliff]` in pyproject.toml). A new section goes above the first released one, below
-any draft, and its compare link joins the link definitions at the bottom.
+any draft, and its compare link joins the link definitions at the bottom. An `## [Unreleased]` section is dropped: the
+release's section replaces it. `--unreleased` (poe changelog) only writes that section afresh, at the top, from the
+same commits git-cliff would list.
 
 A hook that exits non-zero stops the release before anything is committed or tagged and puts the working tree back as it
 was. No `after-bump` key means no hooks.
@@ -57,6 +60,7 @@ CHANGELOG = Path("CHANGELOG.md")
 PYPROJECT = Path("pyproject.toml")
 TESTS = Path("tests")
 DRAFT = " - Unreleased"  # the rest of the heading of a section written by hand before its release
+UNRELEASED = "## [Unreleased]"  # the heading of the section `--unreleased` writes; a release replaces it
 # any PEP 440 spelling of a version (v1.0, 1.0-RC.1, 1.0.dev0); matching is greedy, so 11.0 never yields 1.0
 VERSION_LITERAL = re.compile(VERSION_PATTERN, re.VERBOSE | re.IGNORECASE)
 
@@ -155,6 +159,7 @@ def _changelog_with_release(changelog: str, version: str, repository: str) -> st
     """CHANGELOG.md's text with `version`'s section in place: the hand-written one dated, the draft of its release
     copied (a pre-release), or one by git-cliff."""
     today = datetime.datetime.now(tz=datetime.UTC).astimezone().date().isoformat()  # the local date
+    changelog = _without_unreleased(changelog)  # the release's own section replaces it
     heading = f"## [{version}]"
     if changelog_section(changelog, version)[0] is not None:
         return re.sub(rf"(?m)^{re.escape(heading + DRAFT)}$", f"{heading} - {today}", changelog)
@@ -177,6 +182,32 @@ def _changelog_with_release(changelog: str, version: str, repository: str) -> st
     lines[first_link:first_link] = [link]
     lines[first_released:first_released] = [*section.splitlines(), ""]
     return "\n".join(lines) + "\n"
+
+
+def _without_unreleased(changelog: str) -> str:
+    """`changelog` less its Unreleased section."""
+    lines = changelog.splitlines()
+    start = next((i for i, line in enumerate(lines) if line == UNRELEASED), None)
+    if start is None:
+        return changelog
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ") or LINK_DEFINITION.fullmatch(lines[i])),
+        len(lines),
+    )
+    return "\n".join(lines[:start] + lines[end:]) + "\n"
+
+
+def write_unreleased() -> None:
+    """Write CHANGELOG.md's Unreleased section afresh, at the top: git-cliff's list of the changes since the last
+    release, or no section when there are none."""
+    lines = _without_unreleased(CHANGELOG.read_text(encoding="utf-8")).splitlines()
+    section = _run("git-cliff", "--config", str(PYPROJECT), "--unreleased", "--strip", "all")
+    if "\n### " in section:  # a heading alone lists nothing
+        top = next(
+            (i for i, line in enumerate(lines) if line.startswith("## ") or LINK_DEFINITION.fullmatch(line)), len(lines)
+        )
+        lines[top:top] = ["", *section.splitlines(), ""] if top and lines[top - 1] else [*section.splitlines(), ""]
+    CHANGELOG.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8", newline="\n")
 
 
 def _check_ci(commit: str, repository: str) -> str:
@@ -310,11 +341,19 @@ def release(version: str, *, dry_run: bool, assume_yes: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Release from the repository in the working directory."""
     parser = argparse.ArgumentParser(description="Release a version: check, plan, ask, bump, changelog, tag, push.")
-    parser.add_argument("version", help="the version to release, such as 0.2.0rc1 (TestPyPI) or 0.2.0 (PyPI)")
+    parser.add_argument(
+        "version", nargs="?", help="the version to release, such as 0.2.0rc1 (TestPyPI) or 0.2.0 (PyPI)"
+    )
     parser.add_argument("--dry-run", action="store_true", help="run every check and show the plan; change nothing")
     parser.add_argument("--yes", action="store_true", help="do not ask before releasing (for scripts)")
+    parser.add_argument("--unreleased", action="store_true", help="only write CHANGELOG.md's Unreleased section")
     args = parser.parse_args(argv)
+    if (args.version is None) != args.unreleased:
+        parser.error("give a VERSION or --unreleased")
     try:
+        if args.unreleased:
+            write_unreleased()
+            return 0
         return release(args.version, dry_run=args.dry_run, assume_yes=args.yes)
     except ReleaseError as error:
         print("release: refused:", file=sys.stderr)

@@ -102,3 +102,12 @@ def test_a_publish_job_that_does_not_wait_for_platforms_is_found():
     release = copy.deepcopy(load("release.yml"))
     release["jobs"]["publish-pypi"]["needs"] = ["verify", "ci"]
     assert unguarded_publishers(release) == ["publish-pypi"]
+
+
+def test_security_scans_the_full_git_history_for_secrets():
+    """A key committed and removed later is still in the history, so the scan checks out every commit, and runs the
+    gitleaks version mise.toml pins."""
+    job = load("security.yml")["jobs"]["secrets"]
+    assert any(step.get("with", {}).get("fetch-depth") == 0 for step in job["steps"])
+    assert any(step.get("uses", "").startswith("jdx/mise-action@") for step in job["steps"])
+    assert any(step.get("run", "").startswith("gitleaks git --redact") for step in job["steps"])

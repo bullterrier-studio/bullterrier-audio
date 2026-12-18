@@ -44,6 +44,19 @@ times a second and kills it past `cap-mb` (exit 99; a deadline is 98). *Reason:*
 froze the machine; a timeout limits seconds, not memory. A cap on the group covers every binary, doctests and children, where an
 allocator in one binary covered only that binary, and the crate needs no dev-dependency for it. The runner's own tests kill a
 known-bad allocation. It is not enforced on Windows (no process groups or `ps`); the CI legs there run uncapped.
+The cap is 8000 MB: a project made from the template measured `gate-tests` at 4027 MB (3629 MB cold), `poe release-wheels` at
+4010 MB and `check-all`'s parallel tests at 4002 MB, all killed at the earlier 4000.
+
+**The gate proofs run one Cargo build at a time.** A proof module that builds takes `build_folder`, which holds a lock
+(`flock` on `target/gate-proofs/one-build-at-a-time.lock`) while the module runs; a building module on another xdist worker
+waits for it. *Reason:* `gate-tests` ran the Rust-gate and the build proofs on two workers, each with a cold build: in a
+project with a Typst-sized core (338 crates) the two builds alone peaked at 4476 MB, past the 4000 MB cap of the time, where one alone
+peaks at 2692 MB; in the template's render a cold run's peak went from 2022–2505 to 1471–1813 MB. Each module keeps its own build folder:
+a shared `CARGO_TARGET_DIR` would serialize the builds too, but could give the sdist's build (its files dated 2006) artifacts
+compiled from another proof's edited copy. One file for both modules (`--dist=loadfile`) would do the same, but moves proofs
+that projects edit. *Cost:* a building module waits for the other instead of overlapping it: in the render a cold run took
+89 s instead of 54 s, a warm one 95–105 s instead of 104–120 s (the wait, about 30 s, hidden by other work); no lock on
+Windows, which has no cap either.
 
 ## Three tiers; a gate that passed is not repeated on the same tree
 
@@ -74,6 +87,14 @@ heading of their own class (`| `length` |`), tables in a block quote or without 
 must be annotated in the class body to be known.
 There is no list of names to ignore: a name left out on purpose gets one backticked line in the file saying so, so the omission is
 visible to the reader too. Rust's own documentation is rustdoc's `missing_docs`, not this tool's.
+
+## No comment marks a known shortcut
+
+`poe no-shortcuts` (`tools/check_no_shortcuts.py`, in `gates`) fails on a comment that begins with the word `shortcut` or `ponytail`
+and a colon, in any tracked or unignored text file. *Reason* (owner, 2026-12-18): comments and shortcuts are a smell; a known gap in
+code is fixed, or its limit is stated as a plain fact in a docstring or in `docs/`, or, when too big to close, written in `docs/` as an
+open item with when to upgrade, so nothing known to be broken waits in a comment nobody reads. *Cost:* it matches the marker and the
+word, so a note of the same kind in other words passes: the rule, not the scan, keeps those out.
 
 ## No runtime dependency (a default)
 

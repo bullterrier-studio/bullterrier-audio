@@ -285,6 +285,30 @@ def test_check_on_main_with_nothing_to_compare_runs_the_gate(git_repo, monkeypat
     assert (git_repo.path / "check-all.ran").exists()
 
 
+def test_check_on_main_sees_committed_code_not_yet_pushed(git_repo, monkeypatch, capsys):
+    """On `main` the merge base with `main` is `HEAD`, so only a page edited beside committed, unpushed code was seen:
+    the comparison is with `origin/main` too."""
+    project_whose_check_records(git_repo)
+    git_repo.push()
+    git_repo.commit("feat: code", {"src/code.py": "x = 1"})
+    git_repo.write("README.md", "a page, uncommitted")
+    monkeypatch.chdir(git_repo.path)
+    assert pre_push.run_check() == 0
+    assert (git_repo.path / "check-all.ran").exists()
+    assert "docs only" not in capsys.readouterr().out
+
+
+def test_check_on_main_skips_the_gate_for_a_page_when_the_unpushed_commits_are_pages_too(git_repo, monkeypatch):
+    project_whose_check_records(git_repo)
+    git_repo.push()
+    git_repo.commit("docs: page", {"docs/guide.md": "x"})
+    git_repo.write("README.md", "another page, uncommitted")
+    monkeypatch.chdir(git_repo.path)
+    assert pre_push.run_check() == 0
+    assert (git_repo.path / "api-doc.ran").exists()
+    assert not (git_repo.path / "check-all.ran").exists()
+
+
 def test_check_without_a_main_branch_runs_the_gate(git_repo, monkeypatch):
     project_whose_check_records(git_repo)
     git_repo.git("switch", "-q", "-c", "feat/x")

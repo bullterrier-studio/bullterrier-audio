@@ -234,6 +234,36 @@ def test_a_pre_release_takes_the_hand_written_notes_of_its_release(hand_written)
     assert "Unreleased" not in headings[0]
 
 
+def test_the_unreleased_section_lists_the_changes_since_the_last_release_and_is_written_once(git_repo):
+    released_once(git_repo)
+    git_repo.commit("feat(cli)!: rename the start command\n\nBREAKING CHANGE: copy a script instead.")
+
+    for _ in range(2):  # a second run rewrites the section, never adds another
+        assert git_repo.run_tool("release.py", "--unreleased").returncode == 0
+        changelog = git_repo.read("CHANGELOG.md")
+        section = re.fullmatch(
+            rf"{re.escape(PREAMBLE)}## \[Unreleased\]\n\n(.*?)\n{re.escape(FIRST_SECTION)}.*", changelog, re.S
+        )
+        assert section, changelog
+        assert section.group(1).strip() == (
+            "### Added\n\n- glow: Add a falloff parameter\n\n"
+            "### Changed\n\n- **Breaking:** cli: Rename the start command — copy a script instead.\n\n"
+            "### Fixed\n\n- Stop rounding twice"
+        )
+
+
+def test_a_release_replaces_the_unreleased_section(git_repo):
+    released_once(git_repo)
+    assert git_repo.run_tool("release.py", "--unreleased").returncode == 0
+    git_repo.commit("docs: the changelog")
+    git_repo.push()
+
+    release(git_repo, "7.2.0")
+
+    headings = [line for line in git_repo.read("CHANGELOG.md").splitlines() if line.startswith("## ")]
+    assert [heading[:13] for heading in headings] == ["## [7.2.0] - ", "## [7.1.0] - "]
+
+
 def test_the_released_commit_is_looked_up_as_ci_ok_on_github(git_repo):
     released_once(git_repo)
     commit = git_repo.git("rev-parse", "HEAD")

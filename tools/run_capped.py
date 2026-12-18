@@ -21,8 +21,9 @@ A pipe is not a terminal, so when the tool's own stdout is one the command gets 
 `CARGO_TERM_COLOR=always` and `COLUMNS` (the terminal's width), each only if the caller has not set it.
 
 Supported: macOS and Linux (`ps`). Windows has no process groups or `ps` here: the command runs as it is, uncapped, and
-the tool says so on stderr. A process that leaves the group (setsid) is not counted or killed. The exit statuses 98 and
-99 are the tool's, so a command that exits with them itself is indistinguishable.
+the tool says so on stderr. A process that leaves the group (setsid) is not counted or killed, and if it still holds the
+output pipe when the command ends, the tool waits 5 seconds for it and does not copy what it writes after that. The exit
+statuses 98 and 99 are the tool's, so a command that exits with them itself is indistinguishable.
 """
 
 import argparse
@@ -165,7 +166,6 @@ def _capped(command: list[str], cap_mb: int, deadline: float | None, log: Binary
         _kill_group(group, signal.SIGKILL)
         signal.signal(signal.SIGINT, forward)
         signal.signal(signal.SIGTERM, forward_term)
-        # shortcut: a process that left the group (setsid) and still holds the pipe is not waited for past this
         copier.join(timeout=5)
         os.close(output)
 

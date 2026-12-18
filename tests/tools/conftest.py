@@ -12,15 +12,20 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+
+if sys.platform != "win32":
+    import fcntl
 
 ROOT = Path(__file__).resolve().parents[2]
 # where the proofs' Cargo build folders live between runs (in the git-ignored `target/`; deleting it only makes the
 # next run compile the dependencies again)
 GATE_BUILDS = ROOT / "target" / "gate-proofs"
+# held by the module whose proofs build, so the xdist workers run one Cargo build at a time
+BUILD_LOCK = GATE_BUILDS / "one-build-at-a-time.lock"
 # what decides how every dependency is compiled: a change to any of them starts a build folder of its own
 BUILD_INPUTS = ("Cargo.lock", "Cargo.toml", "rust-toolchain.toml")
 
@@ -167,9 +172,17 @@ def copy_tree() -> Callable[..., Path]:
 
 
 @pytest.fixture(scope="module")
-def build_folder(request) -> Path:
+def build_folder(request) -> Iterator[Path]:
     """The Cargo build folder of this module's proofs, shared by all its copies of the workspace and kept between runs
     in `target/gate-proofs/`, so the dependencies are compiled once, not on every run. One folder per module and per
-    state of `BUILD_INPUTS`: a module runs on one xdist worker (`--dist=loadfile`), so no two cargo runs share it."""
+    state of `BUILD_INPUTS`: a module runs on one xdist worker (`--dist=loadfile`), so no two cargo runs share it.
+
+    While the module runs it holds `BUILD_LOCK`, so a module of another worker that builds waits for it: two cold
+    builds at once passed the memory cap (`[tool.run-capped]`) where one stays under it. The lock is there to keep
+    builds under that cap; on Windows `run_capped` caps nothing, so no lock is taken there."""
     digest = hashlib.sha256(b"".join((ROOT / name).read_bytes() for name in BUILD_INPUTS)).hexdigest()[:12]
-    return GATE_BUILDS / f"{Path(request.module.__file__).stem}-{digest}"
+    GATE_BUILDS.mkdir(parents=True, exist_ok=True)
+    with BUILD_LOCK.open("wb") as lock:
+        if sys.platform != "win32":
+            fcntl.flock(lock, fcntl.LOCK_EX)  # released when the file closes, or when a killed worker's process ends
+        yield GATE_BUILDS / f"{Path(request.module.__file__).stem}-{digest}"

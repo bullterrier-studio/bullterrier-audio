@@ -30,8 +30,9 @@ records the tree of `HEAD` and the tier in the git folder (never committed) only
 has that tree skips the gate if the pass was of the tier the push needs or a higher one (`full` covers `check`, never
 the other way round); any other tree runs it. CI checks everything again.
 
-`uv run poe check` is `pre_push.py check`: when everything that differs from `main` (the commits since the merge base,
-staged, unstaged and untracked files) is documentation by the rule above, it runs only the checks a page can break
+`uv run poe check` is `pre_push.py check`: when everything that differs from `main` and from `origin/main` (the commits
+since the common ancestor of `HEAD` and both, so on `main` the commits not yet pushed too; staged, unstaged and
+untracked files) is documentation by the rule above, it runs only the checks a page can break
 (`poe api-doc`) and records no pass; otherwise, or when there is no `main` or nothing differs, it runs `poe check-all`,
 the whole gate. `full` never skips.
 
@@ -209,9 +210,10 @@ def changed_since(rev: str) -> list[str] | None:
 
 def run_check() -> int:
     """`poe check`: skip the gate when only documentation differs from `main`, else run it all (`poe check-all`)."""
-    # shortcut: on main itself, committed code not yet pushed is not seen (the merge base is HEAD); the push hook still
-    # gates it, as it runs `check-all`
-    base = _git("merge-base", "HEAD", "refs/heads/main")
+    refs = ["HEAD", "refs/heads/main"]
+    if _git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main") is not None:
+        refs.append("refs/remotes/origin/main")  # on `main` the merge base is HEAD: this sees unpushed commits
+    base = _git("merge-base", "--octopus", *refs)
     changed = changed_since(base.strip()) if base else None
     if only_documentation(changed):
         print(f"docs only: gate skipped ({len(changed or [])} files); `poe check-all` runs it anyway", flush=True)

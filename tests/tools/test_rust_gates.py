@@ -267,6 +267,15 @@ def test_a_copy_is_newer_than_what_an_earlier_copy_built(tmp_path, copy_tree):
     assert (copy / "lib.rs").stat().st_mtime >= before - 1
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no build lock on Windows, where run_capped caps nothing")
+def test_while_a_module_builds_no_other_worker_can_start_a_build(build_folder):
+    """Two cold builds at once passed the memory cap: a module that takes `build_folder` holds the one build lock."""
+    [lock] = build_folder.parent.glob("*.lock")
+    probe = "import fcntl, sys; fcntl.flock(open(sys.argv[1], 'ab'), fcntl.LOCK_EX | fcntl.LOCK_NB)"
+    taken = subprocess.run([sys.executable, "-c", probe, lock], capture_output=True, encoding="utf-8", check=False)
+    assert "BlockingIOError" in taken.stderr, taken.stderr
+
+
 def test_a_stray_test_binary_fails_the_layout_gate_naming_the_file(workspace, cargo_env):
     """A new `tests/*.rs` is an executable of its own; it is not an `OFFENCES` row, which edit a file that exists."""
     stray = workspace / "crates/core/tests/stray.rs"

@@ -33,6 +33,12 @@ repos:
         entry: uv run --no-sync ruff check
         language: system
         types_or: [python, pyi]  # stubs too: pre-commit tags a .pyi file `pyi`, not `python`
+      # the staged changes only, through the poe task so the commit hook and `poe check` run one command
+      - id: secrets
+        name: secrets (gitleaks over the staged changes; reproduce with `uv run poe secrets`)
+        entry: uv run --no-sync poe secrets
+        language: system
+        pass_filenames: false
       - id: commit-message
         name: commit-message (see docs/rules.md; check with `uv run python tools/check_commit_message.py <file>`)
         entry: uv run --no-sync python tools/check_commit_message.py

@@ -49,7 +49,8 @@ under Added, `fix` under Fixed, `perf` and `revert` under Changed, a subject sta
 Removed, the scope `security` under Security, and a breaking change (`!` or a `BREAKING CHANGE:` footer) under
 Changed, marked **Breaking**; `docs`, `test`, `style`, `ci`, `build`, `chore` and `refactor` commits are left out. To
 write the notes yourself, add a `## [0.2.0] - Unreleased` section before releasing: the release keeps it and dates it,
-and its release candidates take its text.
+and its release candidates take its text. `uv run poe changelog` writes the same list, with each breaking change's
+`BREAKING CHANGE:` footer, as `## [Unreleased]` at the top (run it again to refresh it); a release replaces that section.
 
 **Approving.** The command prints the link to the release workflow's runs. The run checks the tag, runs `ci` and `platforms`,
 then waits at the `testpypi` job (a pre-release) or the `pypi` job (a release): open the run, choose *Review
