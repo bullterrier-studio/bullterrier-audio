@@ -988,7 +988,6 @@ impl Sound {
     /// Promises: a built-in is computed once per sound, like its typed method. A plugin's measure is run on every
     /// call.
     ///
-    // shortcut: plugin results are not memoised, so asking twice runs the plugin twice; upgrade when a consumer asks.
     /// # Errors
     ///
     /// [`Error::Invalid`] naming `name` and listing the available names when there is none; the measure's own error
