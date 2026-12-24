@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           python-version: ${{ matrix.python }}
@@ -53,7 +53,7 @@ jobs:
         id: cargo-tools
         shell: bash
         run: echo "specs=$(uv run --no-project python tools/rust_tools.py specs)" >> "$GITHUB_OUTPUT"
-      - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: ${{ steps.cargo-tools.outputs.specs }}
       # every crate Cargo.lock names, for every platform and target: the dev-dependencies and the cargo-deny gate's
@@ -68,7 +68,7 @@ jobs:
       - name: Tests (pytest; skips and the 10 slowest tests are listed)
         run: uv run --locked poe test -ra --durations=10
       # the secrets proof runs `mise exec -- gitleaks`, at the version mise.toml pins
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
       # the gate proofs and the tools' own tests, which the local `poe check` leaves to CI (`poe full` runs them too): each proof
       # copies the workspace, writes a known-bad input and expects the gate to fail.
